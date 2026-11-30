@@ -120,27 +120,35 @@ Standalone publish uses `.\artifacts\nsign\nsign.exe` in place of `nsign`.
 
 ## SignRelay integration
 
-No SignRelay source changes. Point the agent at `nsign.exe` and run signing in-process.
+No SignRelay source changes. Point the agent at `nsign.exe`; the default SignRelay
+installation can continue to run as `LocalSystem` with `SigningExecution=Auto`.
 
 | Setting | Value |
 | --- | --- |
-| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`C:\Users\<service-user>\.dotnet\tools\nsign.exe`) or the standalone publish output |
-| `SignRelayAgent__SigningExecution` | `SameProcess` |
+| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`C:\Users\<console-user>\.dotnet\tools\nsign.exe`) or the standalone publish output |
+| `SignRelayAgent__SigningExecution` | `Auto` (the SignRelay default) |
 | `SignRelayAgent__CertificateThumbprint` | SHA-1 thumbprint of the token cert (or use subject) |
 | `SignRelayAgent__CertificateSubjectName` | Subject substring, if you prefer `/n` |
 | `SignRelayAgent__TimestampServerUrl` | RFC3161 URL (SignRelay default is DigiCert) |
 
 `SignToolPath` is treated literally: SignRelay does **not** expand environment-variable
-references such as `%USERPROFILE%`. Replace `<service-user>` with the actual profile
+references such as `%USERPROFILE%`. Replace `<console-user>` with the actual profile
 directory name (and escape backslashes as `\\` when setting the path in JSON). If the
 configured file does not exist, SignRelay silently falls back to another `signtool.exe`
 found on its search path; confirm the startup log reports `SignTool=explicit path`.
 
 A Windows service does not inherit an interactive user's `PATH`. Prefer the full shim or standalone path over a bare `nsign` command name.
 
-The Agent Windows service must run as the **same user** who owns the token, the `CurrentUser\My` certificate, and the `SafeNet:CodeSign` credential. `LocalSystem` cannot see that vault or the user cert store.
+With the default `LocalSystem` service and `Auto` execution, SignRelay launches `nsign`
+as the active physical-console user. That user must be logged on and must own the token,
+the `CurrentUser\My` certificate, and the `SafeNet:CodeSign` credential created by
+`nsign set-pin`. RDP-only sessions are not supported by SignRelay's interactive launcher.
 
-That service-as-user choice expands the service's access to the interactive profile. Prefer a dedicated signing account over a daily-driver desktop login when you can.
+For unattended signing without a logged-on console user, change the service's **Log On**
+account to a dedicated signing user and set `SigningExecution=SameProcess`. Run
+`nsign set-pin` as that same user. Do not combine `LocalSystem` with `SameProcess`:
+`LocalSystem` cannot see another user's Credential Manager or Current User certificate
+store.
 
 The agent already emits:
 
