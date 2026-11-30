@@ -135,7 +135,8 @@ On an existing agent installation, update
 `%ProgramData%\SignRelay\Agent\agent.settings.json` as well. Its machine settings can
 override values supplied through `appsettings.json` or environment variables; leaving
 `SigningExecution=SameProcess` there would still run `nsign` as `LocalSystem`. After
-restarting the service, confirm that the startup log reports `Mode=Auto`.
+updating it, confirm the service's **Log On** account is still `LocalSystem`, restart the
+service, and confirm that the startup log reports `Mode=Auto`.
 
 `SignToolPath` is treated literally: SignRelay does **not** expand environment-variable
 references such as `%USERPROFILE%`. While signed in as the console user, run
@@ -159,12 +160,27 @@ For unattended signing without a logged-on console user:
 1. Use a dedicated signing account. Install the global tool as that account and configure
    its full profile path, or deploy the standalone executable somewhere that account can
    read.
-2. Grant only that account read access to
-   `%ProgramData%\SignRelay\Agent\agent.settings.json`; a default installation restricts
-   the file to `SYSTEM` and Administrators, and the file contains the relay token.
-3. Change the service's **Log On** account to the signing account and set
+2. Make the signing certificate available in that account's `CurrentUser\My` store. Run
+   `nsign list-certs` as that account (using the full executable path when necessary) and
+   confirm that the certificate and SafeNet private-key provider are listed.
+3. Grant the account **List folder** access, applying to the
+   `%ProgramData%\SignRelay\Agent` directory only, so the configuration file watcher can
+   run. Grant it read access specifically to `agent.settings.json` and modify access to
+   the `logs` directory. Preserve the existing `SYSTEM` and Administrators access, and
+   do not grant other users access to the settings file because it contains the relay
+   token.
+4. Change the service's **Log On** account to the signing account and set
    `SigningExecution=SameProcess` in the machine settings file.
-4. Run `nsign set-pin` as that same account.
+5. Run `nsign set-pin` as that same account. For a standalone executable whose directory
+   is not on `PATH`, invoke its full path instead:
+   `& '<full path to nsign.exe>' set-pin`.
+6. Restart the service, verify its **Log On** account is the dedicated signing account,
+   and confirm that the startup log reports both `Mode=SameProcess` and
+   `SignTool=explicit path`.
+
+If the signing account is replaced or the service returns to `LocalSystem`, remove the
+old account's explicit grants from the settings file and Agent directories so it no
+longer has access to the relay token or logs.
 
 Do not combine `LocalSystem` with `SameProcess`: `LocalSystem` cannot see another user's
 Credential Manager or Current User certificate store.
