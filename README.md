@@ -125,17 +125,19 @@ installation can continue to run as `LocalSystem` with `SigningExecution=Auto`.
 
 | Setting | Value |
 | --- | --- |
-| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`C:\Users\<console-user>\.dotnet\tools\nsign.exe`) or the standalone publish output |
+| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`<console-user-profile>\.dotnet\tools\nsign.exe`) or the standalone publish output |
 | `SignRelayAgent__SigningExecution` | `Auto` (the SignRelay default) |
 | `SignRelayAgent__CertificateThumbprint` | SHA-1 thumbprint of the token cert (or use subject) |
 | `SignRelayAgent__CertificateSubjectName` | Subject substring, if you prefer `/n` |
 | `SignRelayAgent__TimestampServerUrl` | RFC3161 URL (SignRelay default is DigiCert) |
 
 `SignToolPath` is treated literally: SignRelay does **not** expand environment-variable
-references such as `%USERPROFILE%`. Replace `<console-user>` with the actual profile
-directory name (and escape backslashes as `\\` when setting the path in JSON). If the
-configured file does not exist, SignRelay silently falls back to another `signtool.exe`
-found on its search path; confirm the startup log reports `SignTool=explicit path`.
+references such as `%USERPROFILE%`. While signed in as the console user, run
+`Join-Path $env:USERPROFILE '.dotnet\tools\nsign.exe'` in PowerShell and copy its full
+output as the setting value (escaping backslashes as `\\` in JSON). Do not assume the
+profile is under `C:\Users`. If the configured file does not exist, SignRelay silently
+falls back to another `signtool.exe` found on its search path; confirm the startup log
+reports `SignTool=explicit path`.
 
 A Windows service does not inherit an interactive user's `PATH`. Prefer the full shim or standalone path over a bare `nsign` command name.
 
