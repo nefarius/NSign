@@ -131,6 +131,12 @@ installation can continue to run as `LocalSystem` with `SigningExecution=Auto`.
 | `SignRelayAgent__CertificateSubjectName` | Subject substring, if you prefer `/n` |
 | `SignRelayAgent__TimestampServerUrl` | RFC3161 URL (SignRelay default is DigiCert) |
 
+On an existing agent installation, update
+`%ProgramData%\SignRelay\Agent\agent.settings.json` as well. Its machine settings can
+override values supplied through `appsettings.json` or environment variables; leaving
+`SigningExecution=SameProcess` there would still run `nsign` as `LocalSystem`. After
+restarting the service, confirm that the startup log reports `Mode=Auto`.
+
 `SignToolPath` is treated literally: SignRelay does **not** expand environment-variable
 references such as `%USERPROFILE%`. While signed in as the console user, run
 `Join-Path $env:USERPROFILE '.dotnet\tools\nsign.exe'` in PowerShell and copy its full
@@ -145,12 +151,23 @@ With the default `LocalSystem` service and `Auto` execution, SignRelay launches 
 as the active physical-console user. That user must be logged on and must own the token,
 the `CurrentUser\My` certificate, and the `SafeNet:CodeSign` credential created by
 `nsign set-pin`. RDP-only sessions are not supported by SignRelay's interactive launcher.
+For production, prefer a dedicated console signing account over a daily-driver account,
+because any process running as that user can access the stored PIN.
 
-For unattended signing without a logged-on console user, change the service's **Log On**
-account to a dedicated signing user and set `SigningExecution=SameProcess`. Run
-`nsign set-pin` as that same user. Do not combine `LocalSystem` with `SameProcess`:
-`LocalSystem` cannot see another user's Credential Manager or Current User certificate
-store.
+For unattended signing without a logged-on console user:
+
+1. Use a dedicated signing account. Install the global tool as that account and configure
+   its full profile path, or deploy the standalone executable somewhere that account can
+   read.
+2. Grant only that account read access to
+   `%ProgramData%\SignRelay\Agent\agent.settings.json`; a default installation restricts
+   the file to `SYSTEM` and Administrators, and the file contains the relay token.
+3. Change the service's **Log On** account to the signing account and set
+   `SigningExecution=SameProcess` in the machine settings file.
+4. Run `nsign set-pin` as that same account.
+
+Do not combine `LocalSystem` with `SameProcess`: `LocalSystem` cannot see another user's
+Credential Manager or Current User certificate store.
 
 The agent already emits:
 
