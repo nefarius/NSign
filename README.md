@@ -124,11 +124,17 @@ No SignRelay source changes. Point the agent at `nsign.exe` and run signing in-p
 
 | Setting | Value |
 | --- | --- |
-| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`%USERPROFILE%\.dotnet\tools\nsign.exe` for the service account) or the standalone publish output |
+| `SignRelayAgent__SignToolPath` | Full path to `nsign.exe` — either the global-tool shim (`C:\Users\<service-user>\.dotnet\tools\nsign.exe`) or the standalone publish output |
 | `SignRelayAgent__SigningExecution` | `SameProcess` |
 | `SignRelayAgent__CertificateThumbprint` | SHA-1 thumbprint of the token cert (or use subject) |
 | `SignRelayAgent__CertificateSubjectName` | Subject substring, if you prefer `/n` |
 | `SignRelayAgent__TimestampServerUrl` | RFC3161 URL (SignRelay default is DigiCert) |
+
+`SignToolPath` is treated literally: SignRelay does **not** expand environment-variable
+references such as `%USERPROFILE%`. Replace `<service-user>` with the actual profile
+directory name (and escape backslashes as `\\` when setting the path in JSON). If the
+configured file does not exist, SignRelay silently falls back to another `signtool.exe`
+found on its search path; confirm the startup log reports `SignTool=explicit path`.
 
 A Windows service does not inherit an interactive user's `PATH`. Prefer the full shim or standalone path over a bare `nsign` command name.
 
